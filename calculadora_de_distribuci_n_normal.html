@@ -1,0 +1,693 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Calculadora de Distribución Normal</title>
+    <!-- Carga de Tailwind CSS para un diseño moderno, limpio y responsivo -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Fuente Inter para alta legibilidad -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8fafc;
+        }
+        /* Transición suave para elementos dinámicos */
+        .fade-in {
+            animation: fadeIn 0.25s ease-in-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(-4px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        /* Estilo limpio para el canvas responsivo */
+        canvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+    </style>
+</head>
+<body class="text-slate-800 antialiased min-h-screen flex flex-col">
+
+    <!-- Encabezado Principal -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-10">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <div class="bg-indigo-600 text-white p-2.5 rounded-xl shadow-sm">
+                    <!-- Icono SVG de Campana de Gauss -->
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 19c4 0 5-14 9-14s5 14 9 14" />
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-xl font-bold text-slate-900 tracking-tight">Calculadora de Distribución Normal</h1>
+                    <p class="text-xs text-slate-500">Herramienta visual para Probabilidad y Estadística</p>
+                </div>
+            </div>
+
+            <!-- Selector de Ejemplos Rápidos -->
+            <div class="flex items-center gap-2 bg-slate-100 p-1.5 rounded-xl border border-slate-200">
+                <label for="presetSelect" class="text-xs font-medium text-slate-600 pl-2 whitespace-nowrap">Ejemplos prácticos:</label>
+                <select id="presetSelect" class="bg-white text-slate-800 text-xs font-medium rounded-lg px-3 py-1.5 border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer">
+                    <option value="iq">Coeficiente Intelectual (μ=100, σ=15)</option>
+                    <option value="quality">Control de Calidad: Botellas (μ=500ml, σ=4)</option>
+                    <option value="grades">Calificaciones de Examen (μ=75, σ=10)</option>
+                    <option value="standard">Normal Estándar Z (μ=0, σ=1)</option>
+                </select>
+            </div>
+        </div>
+    </header>
+
+    <!-- Contenido Principal -->
+    <main class="flex-grow max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8">
+        <!-- Contexto del ejemplo seleccionado -->
+        <div id="problemContext" class="mb-6 bg-indigo-50/80 border border-indigo-100 rounded-2xl p-4 flex items-start gap-3 text-sm text-indigo-900">
+            <svg class="w-5 h-5 text-indigo-600 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+            <div>
+                <span class="font-semibold">Contexto del problema: </span>
+                <span id="contextText">El Coeficiente Intelectual (CI) en una población sigue una distribución normal con media 100 y desviación estándar 15.</span>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            
+            <!-- COLUMNA IZQUIERDA: Panel de Entrada de Datos (5 columnas en desktop) -->
+            <section class="lg:col-span-5 bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6">
+                <h2 class="text-base font-semibold text-slate-900 mb-4 flex items-center gap-2">
+                    <span class="w-6 h-6 rounded-full bg-indigo-100 text-indigo-700 text-xs font-bold flex items-center justify-center">1</span>
+                    Parámetros de la Distribución
+                </h2>
+
+                <!-- Mensaje de Error / Validación -->
+                <div id="errorBox" class="hidden mb-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium flex items-center gap-2 fade-in">
+                    <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                    <span id="errorMessage">Mensaje de validación</span>
+                </div>
+
+                <div class="space-y-4">
+                    <!-- Parámetros Media y Desviación -->
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <label for="meanInput" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                                Media (<span class="font-serif italic text-sm">μ</span>)
+                            </label>
+                            <input type="number" id="meanInput" value="100" step="any"
+                                class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-slate-900 font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition">
+                            <p class="text-[11px] text-slate-400 mt-1">Valor promedio</p>
+                        </div>
+
+                        <div>
+                            <label for="stdInput" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                                Desviación (<span class="font-serif italic text-sm">σ</span>)
+                            </label>
+                            <input type="number" id="stdInput" value="15" step="any" min="0.0001"
+                                class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-slate-900 font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition">
+                            <p class="text-[11px] text-slate-400 mt-1">Debe ser mayor a 0</p>
+                        </div>
+                    </div>
+
+                    <hr class="border-slate-100">
+
+                    <h2 class="text-base font-semibold text-slate-900 pt-1 flex items-center gap-2">
+                        <span class="w-6 h-6 rounded-full bg-indigo-100 text-indigo-700 text-xs font-bold flex items-center justify-center">2</span>
+                        Cálculo de Probabilidad
+                    </h2>
+
+                    <!-- Selector de Tipo de Cálculo -->
+                    <div>
+                        <label for="calcType" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                            ¿Qué área deseas calcular?
+                        </label>
+                        <select id="calcType"
+                            class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-slate-900 font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition cursor-pointer">
+                            <option value="left">Cola izquierda: Menor o igual que (P(X ≤ a))</option>
+                            <option value="right">Cola derecha: Mayor o igual que (P(X ≥ a))</option>
+                            <option value="between">Intervalo: Entre dos valores (P(a ≤ X ≤ b))</option>
+                        </select>
+                    </div>
+
+                    <!-- Campos dinámicos para 'a' y 'b' -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div id="fieldAContainer" class="sm:col-span-2">
+                            <label for="valAInput" id="labelA" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                                Valor límite (<span class="font-serif italic text-sm">a</span>)
+                            </label>
+                            <input type="number" id="valAInput" value="85" step="any"
+                                class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-slate-900 font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition">
+                        </div>
+
+                        <div id="fieldBContainer" class="hidden fade-in">
+                            <label for="valBInput" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                                Límite superior (<span class="font-serif italic text-sm">b</span>)
+                            </label>
+                            <input type="number" id="valBInput" value="115" step="any"
+                                class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-slate-900 font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition">
+                        </div>
+                    </div>
+
+                    <!-- Botón Principal -->
+                    <button id="calcBtn" type="button"
+                        class="w-full mt-2 bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white font-semibold py-3 px-4 rounded-xl shadow-sm hover:shadow transition flex items-center justify-center gap-2 cursor-pointer">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
+                        </svg>
+                        Calcular Probabilidad
+                    </button>
+                </div>
+            </section>
+
+            <!-- COLUMNA DERECHA: Resultados y Gráfico (7 columnas en desktop) -->
+            <section class="lg:col-span-7 space-y-6">
+                
+                <!-- Tarjeta de Resultados Numéricos y Educativos -->
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6">
+                    <h2 class="text-base font-semibold text-slate-900 mb-4 flex items-center gap-2">
+                        <span class="w-6 h-6 rounded-full bg-emerald-100 text-emerald-700 text-xs font-bold flex items-center justify-center">3</span>
+                        Resultados e Interpretación
+                    </h2>
+
+                    <!-- Métricas Principales -->
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-5">
+                        <!-- Porcentaje Destacado -->
+                        <div class="bg-indigo-600 text-white rounded-2xl p-4 shadow-sm flex flex-col justify-center">
+                            <span class="text-xs font-medium text-indigo-100 uppercase tracking-wider">Probabilidad (%)</span>
+                            <div id="resPercent" class="text-3xl font-bold mt-1 tracking-tight">15.87%</div>
+                            <span id="resNotation" class="text-xs text-indigo-200 mt-1 font-mono">P(X ≤ 85)</span>
+                        </div>
+
+                        <!-- Proporción Decimal -->
+                        <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 flex flex-col justify-center">
+                            <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Proporción (0 a 1)</span>
+                            <div id="resDecimal" class="text-2xl font-bold text-slate-800 mt-1">0.1587</div>
+                            <span class="text-xs text-slate-400 mt-1">Área bajo la curva</span>
+                        </div>
+
+                        <!-- Puntaje Z Estandarizado -->
+                        <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 flex flex-col justify-center">
+                            <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Puntaje Z</span>
+                            <div id="resZ" class="text-xl font-bold text-slate-800 mt-1">Z = -1.00</div>
+                            <span class="text-[11px] text-slate-500 mt-1 font-mono">Z = (X - μ) / σ</span>
+                        </div>
+                    </div>
+
+                    <!-- Detalle de Fórmula Z paso a paso -->
+                    <div class="bg-slate-50 border border-slate-200/80 rounded-xl px-4 py-2.5 mb-4 text-xs text-slate-600 flex flex-wrap items-center justify-between gap-2">
+                        <span class="font-semibold text-slate-700">Estandarización:</span>
+                        <span id="zFormulaDetail" class="font-mono text-indigo-700 bg-indigo-50 px-2.5 py-1 rounded-md">
+                            Z = (85 - 100) / 15 = -1.0000
+                        </span>
+                    </div>
+
+                    <!-- Interpretación en lenguaje sencillo -->
+                    <div class="bg-emerald-50/70 border border-emerald-200/80 rounded-xl p-4">
+                        <div class="flex items-start gap-2.5">
+                            <svg class="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                            </svg>
+                            <div>
+                                <h3 class="text-xs font-bold text-emerald-900 uppercase tracking-wide mb-0.5">Interpretación</h3>
+                                <p id="resInterpretation" class="text-sm text-emerald-950 leading-relaxed">
+                                    Existe una probabilidad del <strong>15.87%</strong> de que un dato seleccionado al azar sea menor o igual a <strong>85</strong>.
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Tarjeta del Gráfico (Campana de Gauss) -->
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                        <h2 class="text-base font-semibold text-slate-900">Gráfico: Campana de Gauss</h2>
+                        <div class="flex items-center gap-4 text-xs text-slate-500">
+                            <span class="flex items-center gap-1.5">
+                                <span class="w-3 h-3 rounded-sm bg-indigo-500/35 border border-indigo-600 inline-block"></span>
+                                Área calculada
+                            </span>
+                            <span class="flex items-center gap-1.5">
+                                <span class="w-3 h-0.5 bg-slate-400 inline-block"></span>
+                                Media (μ)
+                            </span>
+                        </div>
+                    </div>
+
+                    <!-- Contenedor responsivo para Canvas -->
+                    <div class="relative w-full h-64 sm:h-72 bg-slate-50/50 rounded-xl border border-slate-100 overflow-hidden">
+                        <canvas id="normalCanvas"></canvas>
+                    </div>
+                    <p class="text-[11px] text-slate-400 text-center mt-2">
+                        El eje horizontal muestra los valores de la variable X marcados en intervalos de desviación estándar (μ ± 1σ, ± 2σ, ± 3σ).
+                    </p>
+                </div>
+
+            </section>
+        </div>
+    </main>
+
+    <script>
+        /**
+         * ============================================================================
+         * 1. FUNCIONES MATEMÁTICAS DE DISTRIBUCIÓN NORMAL
+         * ============================================================================
+         */
+
+        /**
+         * Función de error matemática erf(x) mediante aproximación de Abramowitz y Stegun.
+         * Precisión máxima de error: 1.5 × 10^-7 (más que suficiente para estadística).
+         */
+        function erf(x) {
+            const sign = (x >= 0) ? 1 : -1;
+            x = Math.abs(x);
+
+            const a1 =  0.254829592;
+            const a2 = -0.284496736;
+            const a3 =  1.421413741;
+            const a4 = -1.453152027;
+            const a5 =  1.061405429;
+            const p  =  0.3275911;
+
+            const t = 1.0 / (1.0 + p * x);
+            const y = 1.0 - (((((a5 * t + a4) * t) + a3) * t + a2) * t + a1) * t * Math.exp(-x * x);
+
+            return sign * y;
+        }
+
+        /**
+         * Función de Distribución Acumulada (CDF) para N(mean, std).
+         * Calcula P(X <= x).
+         */
+        function normalCDF(x, mean, std) {
+            const z = (x - mean) / std;
+            return 0.5 * (1 + erf(z / Math.SQRT2));
+        }
+
+        /**
+         * Función de Densidad de Probabilidad (PDF) para N(mean, std).
+         * Devuelve la altura de la curva de Gauss en el punto x.
+         */
+        function normalPDF(x, mean, std) {
+            const variance = std * std;
+            const exponent = -Math.pow(x - mean, 2) / (2 * variance);
+            return (1 / (std * Math.sqrt(2 * Math.PI))) * Math.exp(exponent);
+        }
+
+        /**
+         * ============================================================================
+         * 2. REFERENCIAS AL DOM Y DATOS DE EJEMPLOS
+         * ============================================================================
+         */
+        const presetSelect = document.getElementById('presetSelect');
+        const contextText = document.getElementById('contextText');
+        const meanInput = document.getElementById('meanInput');
+        const stdInput = document.getElementById('stdInput');
+        const calcType = document.getElementById('calcType');
+        const fieldAContainer = document.getElementById('fieldAContainer');
+        const fieldBContainer = document.getElementById('fieldBContainer');
+        const labelA = document.getElementById('labelA');
+        const valAInput = document.getElementById('valAInput');
+        const valBInput = document.getElementById('valBInput');
+        const calcBtn = document.getElementById('calcBtn');
+
+        const errorBox = document.getElementById('errorBox');
+        const errorMessage = document.getElementById('errorMessage');
+
+        const resPercent = document.getElementById('resPercent');
+        const resNotation = document.getElementById('resNotation');
+        const resDecimal = document.getElementById('resDecimal');
+        const resZ = document.getElementById('resZ');
+        const zFormulaDetail = document.getElementById('zFormulaDetail');
+        const resInterpretation = document.getElementById('resInterpretation');
+
+        const canvas = document.getElementById('normalCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // Estado actual para redibujar el gráfico al redimensionar pantalla
+        let currentState = {
+            mean: 100,
+            std: 15,
+            type: 'left',
+            a: 85,
+            b: 115,
+            valid: true
+        };
+
+        // Ejemplos preconfigurados
+        const presets = {
+            iq: {
+                mean: 100,
+                std: 15,
+                type: 'left',
+                a: 85,
+                b: 115,
+                context: 'El Coeficiente Intelectual (CI) en una población sigue una distribución normal con media μ = 100 y desviación estándar σ = 15.'
+            },
+            quality: {
+                mean: 500,
+                std: 4,
+                type: 'between',
+                a: 492,
+                b: 508,
+                context: 'Control de calidad: Una máquina llena botellas de agua con un promedio de μ = 500 ml y desviación σ = 4 ml. Queremos saber qué porcentaje cumple con estar entre 492 ml y 508 ml.'
+            },
+            grades: {
+                mean: 75,
+                std: 10,
+                type: 'right',
+                a: 90,
+                b: 95,
+                context: 'Calificaciones: En un examen universitario, la nota media fue μ = 75 puntos con desviación σ = 10. ¿Qué porcentaje de estudiantes obtuvo calificación sobresaliente (≥ 90)?'
+            },
+            standard: {
+                mean: 0,
+                std: 1,
+                type: 'between',
+                a: -1.96,
+                b: 1.96,
+                context: 'Distribución Normal Estándar Z ~ N(0, 1): Muy utilizada en estadística inferencial. Entre Z = -1.96 y Z = 1.96 se concentra exactamente el 95% de los datos.'
+            }
+        };
+
+        /**
+         * ============================================================================
+         * 3. LÓGICA DE INTERFAZ Y CÁLCULO
+         * ============================================================================
+         */
+
+        // Actualiza la visibilidad de los campos 'a' y 'b' según el tipo de cálculo
+        function updateInputFieldsVisibility() {
+            const type = calcType.value;
+            if (type === 'between') {
+                fieldAContainer.classList.remove('sm:col-span-2');
+                fieldBContainer.classList.remove('hidden');
+                labelA.innerHTML = 'Límite inferior (<span class="font-serif italic text-sm">a</span>)';
+            } else {
+                fieldAContainer.classList.add('sm:col-span-2');
+                fieldBContainer.classList.add('hidden');
+                labelA.innerHTML = 'Valor límite (<span class="font-serif italic text-sm">a</span>)';
+            }
+        }
+
+        // Muestra u oculta mensajes de error
+        function showError(msg) {
+            errorMessage.textContent = msg;
+            errorBox.classList.remove('hidden');
+            stdInput.classList.toggle('border-rose-500', msg.includes('desviación'));
+            currentState.valid = false;
+        }
+
+        function clearError() {
+            errorBox.classList.add('hidden');
+            stdInput.classList.remove('border-rose-500');
+            currentState.valid = true;
+        }
+
+        // Función principal de cálculo y actualización de resultados
+        function calculateAndRender() {
+            const mean = parseFloat(meanInput.value);
+            const std = parseFloat(stdInput.value);
+            const type = calcType.value;
+            const a = parseFloat(valAInput.value);
+            const b = parseFloat(valBInput.value);
+
+            // Validaciones
+            if (isNaN(mean) || isNaN(std) || isNaN(a) || (type === 'between' && isNaN(b))) {
+                showError('Por favor, completa todos los campos numéricos.');
+                return;
+            }
+
+            if (std <= 0) {
+                showError('La desviación estándar (σ) debe ser un número mayor que 0.');
+                return;
+            }
+
+            if (type === 'between' && a >= b) {
+                showError('En un intervalo, el límite inferior (a) debe ser menor que el límite superior (b).');
+                return;
+            }
+
+            clearError();
+
+            // Guardar estado válido
+            currentState = { mean, std, type, a, b, valid: true };
+
+            // Cálculos de probabilidad y puntajes Z
+            let probability = 0;
+            const zA = (a - mean) / std;
+            let zB = 0;
+
+            if (type === 'left') {
+                probability = normalCDF(a, mean, std);
+                resNotation.textContent = `P(X ≤ ${a})`;
+                resZ.textContent = `Z = ${zA.toFixed(2)}`;
+                zFormulaDetail.textContent = `Z = (${a} - ${mean}) / ${std} = ${zA.toFixed(4)}`;
+                resInterpretation.innerHTML = `Existe una probabilidad del <strong>${(probability * 100).toFixed(2)}%</strong> de que un valor sea menor o igual a <strong>${a}</strong>.`;
+            } else if (type === 'right') {
+                probability = 1 - normalCDF(a, mean, std);
+                resNotation.textContent = `P(X ≥ ${a})`;
+                resZ.textContent = `Z = ${zA.toFixed(2)}`;
+                zFormulaDetail.textContent = `Z = (${a} - ${mean}) / ${std} = ${zA.toFixed(4)}`;
+                resInterpretation.innerHTML = `Existe una probabilidad del <strong>${(probability * 100).toFixed(2)}%</strong> de que un valor sea mayor o igual a <strong>${a}</strong>.`;
+            } else if (type === 'between') {
+                zB = (b - mean) / std;
+                probability = normalCDF(b, mean, std) - normalCDF(a, mean, std);
+                resNotation.textContent = `P(${a} ≤ X ≤ ${b})`;
+                resZ.textContent = `Z₁=${zA.toFixed(2)}, Z₂=${zB.toFixed(2)}`;
+                zFormulaDetail.textContent = `Z₁ = (${a}-${mean})/${std} = ${zA.toFixed(2)} | Z₂ = (${b}-${mean})/${std} = ${zB.toFixed(2)}`;
+                resInterpretation.innerHTML = `Existe una probabilidad del <strong>${(probability * 100).toFixed(2)}%</strong> de que un dato se encuentre entre <strong>${a}</strong> y <strong>${b}</strong>.`;
+            }
+
+            // Evitar valores negativos diminutos por redondeo flotante
+            probability = Math.max(0, Math.min(1, probability));
+
+            // Actualizar tarjetas de resultados
+            resPercent.textContent = `${(probability * 100).toFixed(2)}%`;
+            resDecimal.textContent = probability.toFixed(4);
+
+            // Dibujar gráfico
+            drawGaussianCurve();
+        }
+
+        /**
+         * ============================================================================
+         * 4. RENDERIZADO DE LA CAMPANA DE GAUSS EN CANVAS HTML5
+         * ============================================================================
+         */
+        function drawGaussianCurve() {
+            // Ajustar resolución para pantallas Retina / HiDPI
+            const dpr = window.devicePixelRatio || 1;
+            const rect = canvas.parentElement.getBoundingClientRect();
+            canvas.width = rect.width * dpr;
+            canvas.height = rect.height * dpr;
+            ctx.scale(dpr, dpr);
+
+            const width = rect.width;
+            const height = rect.height;
+
+            // Limpiar lienzo
+            ctx.clearRect(0, 0, width, height);
+
+            if (!currentState.valid) return;
+
+            const { mean, std, type, a, b } = currentState;
+
+            // Márgenes internos del gráfico
+            const padLeft = 28;
+            const padRight = 28;
+            const padTop = 32;
+            const padBottom = 38;
+
+            const plotWidth = width - padLeft - padRight;
+            const plotHeight = height - padTop - padBottom;
+            const baselineY = height - padBottom;
+
+            // Rango visible en X: [mean - 3.8*std, mean + 3.8*std]
+            const minX = mean - 3.8 * std;
+            const maxX = mean + 3.8 * std;
+            const maxPDF = normalPDF(mean, mean, std);
+
+            // Funciones de conversión de coordenadas matemáticas a píxeles
+            const toCanvasX = (x) => padLeft + ((x - minX) / (maxX - minX)) * plotWidth;
+            const toCanvasY = (y) => baselineY - (y / maxPDF) * (plotHeight * 0.88);
+
+            // 1. Dibujar líneas guía verticales suaves para μ ± 1σ, ± 2σ, ± 3σ
+            ctx.save();
+            for (let k = -3; k <= 3; k++) {
+                const tickX = mean + k * std;
+                const cx = toCanvasX(tickX);
+
+                ctx.beginPath();
+                ctx.moveTo(cx, padTop);
+                ctx.lineTo(cx, baselineY);
+                ctx.strokeStyle = k === 0 ? '#94a3b8' : '#e2e8f0';
+                ctx.lineWidth = k === 0 ? 1.5 : 1;
+                if (k !== 0) ctx.setLineDash([3, 3]);
+                else ctx.setLineDash([]);
+                ctx.stroke();
+
+                // Etiquetas en el eje X
+                ctx.fillStyle = k === 0 ? '#334155' : '#64748b';
+                ctx.font = k === 0 ? '600 11px Inter, sans-serif' : '10px Inter, sans-serif';
+                ctx.textAlign = 'center';
+                const labelVal = Number.isInteger(tickX) ? tickX : tickX.toFixed(1);
+                ctx.fillText(labelVal, cx, baselineY + 15);
+
+                // Sub-etiqueta de desviaciones (μ, +1σ, etc.)
+                ctx.fillStyle = '#94a3b8';
+                ctx.font = '9px Inter, sans-serif';
+                const sigmaLabel = k === 0 ? 'μ' : (k > 0 ? `+${k}σ` : `${k}σ`);
+                ctx.fillText(sigmaLabel, cx, baselineY + 27);
+            }
+            ctx.restore();
+
+            // 2. Sombrear el área correspondiente a la probabilidad
+            let shadeStart = minX;
+            let shadeEnd = maxX;
+
+            if (type === 'left') {
+                shadeStart = minX;
+                shadeEnd = Math.min(maxX, Math.max(minX, a));
+            } else if (type === 'right') {
+                shadeStart = Math.max(minX, Math.min(maxX, a));
+                shadeEnd = maxX;
+            } else if (type === 'between') {
+                shadeStart = Math.max(minX, Math.min(maxX, a));
+                shadeEnd = Math.min(maxX, Math.max(minX, b));
+            }
+
+            if (shadeEnd > shadeStart) {
+                ctx.save();
+                ctx.beginPath();
+                ctx.moveTo(toCanvasX(shadeStart), baselineY);
+
+                const steps = 180;
+                for (let i = 0; i <= steps; i++) {
+                    const x = shadeStart + (i / steps) * (shadeEnd - shadeStart);
+                    const y = normalPDF(x, mean, std);
+                    ctx.lineTo(toCanvasX(x), toCanvasY(y));
+                }
+
+                ctx.lineTo(toCanvasX(shadeEnd), baselineY);
+                ctx.closePath();
+
+                // Relleno degradado elegante
+                const gradient = ctx.createLinearGradient(0, padTop, 0, baselineY);
+                gradient.addColorStop(0, 'rgba(79, 70, 229, 0.45)');
+                gradient.addColorStop(1, 'rgba(79, 70, 229, 0.12)');
+                ctx.fillStyle = gradient;
+                ctx.fill();
+                ctx.restore();
+            }
+
+            // 3. Dibujar la curva completa de la Campana de Gauss
+            ctx.save();
+            ctx.beginPath();
+            const curveSteps = 250;
+            for (let i = 0; i <= curveSteps; i++) {
+                const x = minX + (i / curveSteps) * (maxX - minX);
+                const y = normalPDF(x, mean, std);
+                const cx = toCanvasX(x);
+                const cy = toCanvasY(y);
+                if (i === 0) ctx.moveTo(cx, cy);
+                else ctx.lineTo(cx, cy);
+            }
+            ctx.strokeStyle = '#4f46e5'; // Indigo-600
+            ctx.lineWidth = 2.5;
+            ctx.stroke();
+            ctx.restore();
+
+            // 4. Línea base horizontal
+            ctx.save();
+            ctx.beginPath();
+            ctx.moveTo(padLeft, baselineY);
+            ctx.lineTo(width - padRight, baselineY);
+            ctx.strokeStyle = '#cbd5e1';
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+            ctx.restore();
+
+            // 5. Dibujar marcadores verticales para los límites 'a' y 'b'
+            const drawBoundaryMarker = (val, labelText) => {
+                // Solo dibujar línea si está dentro o muy cerca del rango visible
+                const clampedX = Math.max(minX, Math.min(maxX, val));
+                const cx = toCanvasX(clampedX);
+                const pdfY = normalPDF(clampedX, mean, std);
+                const cy = toCanvasY(pdfY);
+
+                ctx.save();
+                ctx.beginPath();
+                ctx.setLineDash([4, 4]);
+                ctx.moveTo(cx, padTop - 8);
+                ctx.lineTo(cx, baselineY);
+                ctx.strokeStyle = '#e11d48'; // Rose-600 para contraste claro
+                ctx.lineWidth = 1.8;
+                ctx.stroke();
+
+                // Punto en la intersección con la curva
+                ctx.beginPath();
+                ctx.arc(cx, cy, 4, 0, Math.PI * 2);
+                ctx.fillStyle = '#e11d48';
+                ctx.fill();
+
+                // Etiqueta superior
+                ctx.fillStyle = '#be123c';
+                ctx.font = 'bold 11px Inter, sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText(`${labelText} = ${val}`, cx, padTop - 13);
+                ctx.restore();
+            };
+
+            drawBoundaryMarker(a, 'a');
+            if (type === 'between') {
+                drawBoundaryMarker(b, 'b');
+            }
+        }
+
+        /**
+         * ============================================================================
+         * 5. EVENTOS E INICIALIZACIÓN
+         * ============================================================================
+         */
+        calcType.addEventListener('change', () => {
+            updateInputFieldsVisibility();
+            calculateAndRender();
+        });
+
+        // Cálculo en tiempo real al escribir o presionar el botón
+        [meanInput, stdInput, valAInput, valBInput].forEach(input => {
+            input.addEventListener('input', calculateAndRender);
+        });
+
+        calcBtn.addEventListener('click', calculateAndRender);
+
+        // Cargar ejemplos rápidos
+        presetSelect.addEventListener('change', (e) => {
+            const preset = presets[e.target.value];
+            if (!preset) return;
+
+            meanInput.value = preset.mean;
+            stdInput.value = preset.std;
+            calcType.value = preset.type;
+            valAInput.value = preset.a;
+            valBInput.value = preset.b;
+            contextText.textContent = preset.context;
+
+            updateInputFieldsVisibility();
+            calculateAndRender();
+        });
+
+        // Redibujar gráfico de forma responsiva al cambiar el tamaño de ventana
+        window.addEventListener('resize', drawGaussianCurve);
+
+        // Inicialización al cargar la página
+        window.addEventListener('DOMContentLoaded', () => {
+            updateInputFieldsVisibility();
+            calculateAndRender();
+        });
+    </script>
+</body>
+</html>
